@@ -5,13 +5,11 @@
 
 package Server;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.PrintWriter;
+import java.io.*;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Scanner;
 import java.util.concurrent.ConcurrentHashMap;
@@ -32,7 +30,7 @@ public class Server {
             ss = new ServerSocket(port);
             ServerSocket serverSocket = ss;
             System.out.println("Server is started on port: " + port);
-            //поток для наблюдения за консолью сервера и выхода по команде
+            //поток для наблюдения за консолью сервера, ввода сообщений и выхода по команде
             Thread consoleWatcher = new Thread(() -> {
                 Scanner scanner = new Scanner(System.in);
                 while (true) {
@@ -45,8 +43,12 @@ public class Server {
                         }
                         break;
                     }
+                    //запись в файл
+                    logWriter("Server", command);
+                    //вывод сообщения сервера всем пользователям
                     for (PrintWriter writer : clientsMap.values()) {
                         writer.println("Server: " + command);
+
                     }
                 }
             });
@@ -128,6 +130,8 @@ public class Server {
                 if (line == null || line.equals("exit")) {
                     break;
                 }
+                //записываем в файл
+                logWriter(clientName, line);
                 //печатаем себе в консоль, что ввел клиент
                 System.out.println(clientName + " ask: " + line);
                 //печатаем в консоль
@@ -171,6 +175,16 @@ public class Server {
                     }
                 }
             }
+        }
+    }
+
+    private static void logWriter(String logName, String message) {
+        File logFile = new File("./src/main/java/Server", "file.log");
+        try (FileWriter writer = new FileWriter(logFile, StandardCharsets.UTF_8, true)) {
+            writer.write(LocalDateTime.now() + " | " + logName + ": " + message + " " + "\n");
+            writer.flush();
+        } catch (IOException ex) {
+            System.out.println(ex.getMessage());
         }
     }
 }

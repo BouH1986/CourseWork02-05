@@ -2,10 +2,11 @@
 
 package Client;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.PrintWriter;
+import org.json.simple.JSONObject;
+import org.json.simple.parser.JSONParser;
+import org.json.simple.parser.ParseException;
+
+import java.io.*;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.Scanner;
@@ -15,7 +16,7 @@ public class Client3 {
         Scanner scanner = new Scanner(System.in);
         System.out.print("Enter your name: ");
         String clientName = scanner.nextLine();
-        int port = 8090;
+        int port = settingsReader();
         Socket clientSocket = null;
         PrintWriter outPut = null;
         BufferedReader inPut = null;
@@ -72,6 +73,20 @@ public class Client3 {
                 }
             }
         }
+    }
+
+    private static int settingsReader() {
+        File settingsFile = new File("./src/main/java/Server", "settings.json");
+        int port = 0;
+        JSONParser parser3 = new JSONParser();
+        try {
+            Object obj = parser3.parse(new FileReader(settingsFile));
+            JSONObject jsonObject = (JSONObject) obj;
+            port = Integer.parseInt((String) jsonObject.get("port"));
+        } catch (IOException | ParseException ex) {
+            System.out.println(ex.getMessage());
+        }
+        return port;
     }
 }
 
