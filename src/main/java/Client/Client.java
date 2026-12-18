@@ -78,11 +78,11 @@ public class Client {
     private static int settingsReader() {
         File settingsFile = new File("./src/main/java/Server", "settings.json");
         int port = 0;
-        JSONParser parser3 = new JSONParser();
+        JSONParser parser = new JSONParser();
         try {
-            Object obj = parser3.parse(new FileReader(settingsFile));
+            Object obj = parser.parse(new FileReader(settingsFile));
             JSONObject jsonObject = (JSONObject) obj;
-            port = Integer.parseInt((String) jsonObject.get("port"));
+            port = ((Number) jsonObject.get("port")).intValue();
         } catch (IOException | ParseException ex) {
             System.out.println(ex.getMessage());
         }

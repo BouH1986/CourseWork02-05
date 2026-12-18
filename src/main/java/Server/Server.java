@@ -5,6 +5,8 @@
 
 package Server;
 
+import org.json.simple.JSONObject;
+
 import java.io.*;
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -21,8 +23,32 @@ public class Server {
     private static ConcurrentHashMap<String, PrintWriter> clientsMap = new ConcurrentHashMap<>();
 
     public static void main(String[] args) {
-        //имя порта
+        System.out.print("Enter port number (default 8090): ");
+        Scanner sc = new Scanner(System.in);
+        //"тримим" чтобы отсечь случайные пробелы
+        String strPort = sc.nextLine().trim();
+        //объявляю порт, если не ввели то присваиваю 8090, иначе читаю введенный
         int port = 8090;
+        if (!strPort.isEmpty()) {
+            try {
+                port = Integer.parseInt(strPort);
+                if (port < 1 || port > 65535) {
+                    System.out.println("Port out of range, using default 8090");
+                    port = 8090;
+                }
+            } catch (NumberFormatException e) {
+                System.out.println("Not a number, using default port: " + port);
+            }
+        }
+        JSONObject obj = new JSONObject();
+        obj.put("port", port);
+        //пишу в файл
+        File settingsFile = new File("./src/main/java/Server", "settings.json");
+        try (FileWriter file = new FileWriter(settingsFile)) {
+            file.write(obj.toJSONString());
+        } catch (IOException e) {
+            System.out.println("Error write in file: " + e.getMessage());
+        }
         //объявляем сокет сервера
         ServerSocket ss = null;
         try {
@@ -52,6 +78,7 @@ public class Server {
                     }
                 }
             });
+            consoleWatcher.setDaemon(true);
             consoleWatcher.start();
             //цикл для сервера
             while (true) {
@@ -178,7 +205,7 @@ public class Server {
         }
     }
 
-    private static void logWriter(String logName, String message) {
+    private static synchronized void logWriter(String logName, String message) {
         File logFile = new File("./src/main/java/Server", "file.log");
         try (FileWriter writer = new FileWriter(logFile, StandardCharsets.UTF_8, true)) {
             writer.write(LocalDateTime.now() + " | " + logName + ": " + message + " " + "\n");
