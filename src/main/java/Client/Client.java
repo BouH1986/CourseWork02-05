@@ -75,7 +75,7 @@ public class Client {
         }
     }
 
-    private static int settingsReader() {
+    static int settingsReader() {
         File settingsFile = new File("./src/main/java/Server", "settings.json");
         int port = 0;
         JSONParser parser = new JSONParser();

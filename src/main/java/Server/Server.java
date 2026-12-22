@@ -28,18 +28,7 @@ public class Server {
         //"тримим" чтобы отсечь случайные пробелы
         String strPort = sc.nextLine().trim();
         //объявляю порт, если не ввели то присваиваю 8090, иначе читаю введенный
-        int port = 8090;
-        if (!strPort.isEmpty()) {
-            try {
-                port = Integer.parseInt(strPort);
-                if (port < 1 || port > 65535) {
-                    System.out.println("Port out of range, using default 8090");
-                    port = 8090;
-                }
-            } catch (NumberFormatException e) {
-                System.out.println("Not a number, using default port: " + port);
-            }
-        }
+        int port = parsePort(strPort);
         JSONObject obj = new JSONObject();
         obj.put("port", port);
         //пишу в файл
@@ -205,7 +194,7 @@ public class Server {
         }
     }
 
-    private static synchronized void logWriter(String logName, String message) {
+    static synchronized void logWriter(String logName, String message) {
         File logFile = new File("./src/main/java/Server", "file.log");
         try (FileWriter writer = new FileWriter(logFile, StandardCharsets.UTF_8, true)) {
             writer.write(LocalDateTime.now() + " | " + logName + ": " + message + " " + "\n");
@@ -213,5 +202,17 @@ public class Server {
         } catch (IOException ex) {
             System.out.println(ex.getMessage());
         }
+    }
+
+    static int parsePort(String input) {
+        int port = 8090;
+        if (input == null || input.isEmpty()) return port;
+        try {
+            port = Integer.parseInt(input.trim());
+            if (port < 1 || port > 65535) return 8090;
+        } catch (NumberFormatException e) {
+            return 8090;
+        }
+        return port;
     }
 }
