@@ -1,6 +1,6 @@
 //клиент
 
-package Client;
+package client;
 
 import org.json.simple.JSONObject;
 import org.json.simple.parser.JSONParser;
@@ -9,13 +9,13 @@ import org.json.simple.parser.ParseException;
 import java.io.*;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 import java.util.Scanner;
 
 public class Client {
     public static void main(String[] args) {
         Scanner scanner = new Scanner(System.in);
-        System.out.print("Enter your name: ");
-        String clientName = scanner.nextLine();
+        String clientName = "";
         int port = settingsReader();
         Socket clientSocket = null;
         PrintWriter outPut = null;
@@ -24,7 +24,17 @@ public class Client {
             clientSocket = new Socket("localhost", port);
             outPut = new PrintWriter(clientSocket.getOutputStream(), true, StandardCharsets.UTF_8);
             inPut = new BufferedReader(new InputStreamReader(clientSocket.getInputStream(), StandardCharsets.UTF_8));
-            outPut.println(clientName);
+            boolean repeat = true;
+            while (repeat) {
+                System.out.print("Enter your name: ");
+                clientName = scanner.nextLine();
+                outPut.println(clientName);
+                String serverResponse = inPut.readLine();
+                if (serverResponse != null && !"Name is already in use".equals(serverResponse)) {
+                    repeat = false;
+                }
+                System.out.println(serverResponse);
+            }
             BufferedReader finalInPut = inPut;
             Thread readerThread = new Thread(() -> {
                 try {
@@ -32,7 +42,7 @@ public class Client {
                     while ((message = finalInPut.readLine()) != null) {
                         System.out.println(message);
                         if (message.equals("More clients")) {
-                            //нас не впустили — жить этому клиенту больше негде
+                            //нас не впустили - выходим
                             System.exit(0);
                         }
                     }
@@ -40,17 +50,19 @@ public class Client {
                     System.out.println("Server closed connection");
                 } catch (IOException e) {
                     System.out.println("Connection lost: " + e.getMessage());
+                    System.exit(0);
                 }
             });
             readerThread.setDaemon(true);
             readerThread.start();
             while (true) {
-                String str = scanner.nextLine();
-                if (str.equals("exit")) {
+                String line = scanner.nextLine();
+                if (line.equals("exit")) {
                     outPut.println("exit");
                     break;
                 }
-                outPut.println(str);
+                logWriter(clientName, line);
+                outPut.println(line);
             }
         } catch (IOException e) {
             System.err.println("Client NOT started on port: " + port + ". Error: " + e.getMessage());
@@ -76,7 +88,7 @@ public class Client {
     }
 
     static int settingsReader() {
-        File settingsFile = new File("./src/main/java/Server", "settings.json");
+        File settingsFile = new File("./public", "settings.json");
         int port = 0;
         JSONParser parser = new JSONParser();
         try {
@@ -87,6 +99,16 @@ public class Client {
             System.out.println(ex.getMessage());
         }
         return port;
+    }
+
+    static synchronized void logWriter(String logName, String message) {
+        File logFile = new File("./public", "fileClients.log");
+        try (FileWriter writer = new FileWriter(logFile, StandardCharsets.UTF_8, true)) {
+            writer.write(LocalDateTime.now() + " | " + logName + ": " + message + " " + "\n");
+            writer.flush();
+        } catch (IOException ex) {
+            System.out.println(ex.getMessage());
+        }
     }
 }
 
