@@ -3,9 +3,11 @@
 // счетчики клиентов отрабатывают,
 // нельзя подключиться больше чем указано
 
-package Server;
+package server;
 
 import org.json.simple.JSONObject;
+import org.json.simple.parser.JSONParser;
+import org.json.simple.parser.ParseException;
 
 import java.io.*;
 import java.net.ServerSocket;
@@ -18,26 +20,12 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class Server {
-    private static final int MAX_CLIENTS = 2;
-    private static AtomicInteger clientCounter = new AtomicInteger(0);
-    private static ConcurrentHashMap<String, PrintWriter> clientsMap = new ConcurrentHashMap<>();
+    private static final int MAX_CLIENTS = 25;
+    private static final AtomicInteger clientCounter = new AtomicInteger(0);
+    private static final Map<String, PrintWriter> clientsMap = new ConcurrentHashMap<>();
 
     public static void main(String[] args) {
-        System.out.print("Enter port number (default 8090): ");
-        Scanner sc = new Scanner(System.in);
-        //"тримим" чтобы отсечь случайные пробелы
-        String strPort = sc.nextLine().trim();
-        //объявляю порт, если не ввели то присваиваю 8090, иначе читаю введенный
-        int port = parsePort(strPort);
-        JSONObject obj = new JSONObject();
-        obj.put("port", port);
-        //пишу в файл
-        File settingsFile = new File("./src/main/java/Server", "settings.json");
-        try (FileWriter file = new FileWriter(settingsFile)) {
-            file.write(obj.toJSONString());
-        } catch (IOException e) {
-            System.out.println("Error write in file: " + e.getMessage());
-        }
+        int port = settingsReader();
         //объявляем сокет сервера
         ServerSocket ss = null;
         try {
@@ -59,7 +47,7 @@ public class Server {
                         break;
                     }
                     //запись в файл
-                    logWriter("Server", command);
+                    logWriter("server", command);
                     //вывод сообщения сервера всем пользователям
                     for (PrintWriter writer : clientsMap.values()) {
                         writer.println("Server: " + command);
@@ -98,7 +86,7 @@ public class Server {
                 } catch (IOException e) {
                     if (serverSocket.isClosed()) {
                         System.out.println("Server stopped by command 'exit'");
-                        break;   // выходим из while → main идёт в finally → всё чисто
+                        break;   // выходим из while, main идёт в finally
                     }
                     System.err.println("Accept error: " + e.getMessage());
                 }
@@ -129,15 +117,23 @@ public class Server {
             //читаем из консоли клиента
             inPut = new BufferedReader(new InputStreamReader(clientSocket.getInputStream(), StandardCharsets.UTF_8));
             //цикл для клиента
-            clientName = inPut.readLine();
-            if (clientName != null) {
-                clientsMap.put(clientName, outPut);
-                for (Map.Entry<String, PrintWriter> entry : clientsMap.entrySet()) {
-                    if (!entry.getKey().equals(clientName)) {
-                        entry.getValue().println(clientName + " join");
-                    }
+            while (true) {
+                clientName = inPut.readLine();
+                if (clientName == null) {
+                    break; //клиент разорвал соединение
                 }
-                System.out.println("Client registered: " + clientName);
+                if (clientsMap.putIfAbsent(clientName, outPut) != null) {
+                    outPut.println("Name is already in use");
+                } else {
+                    outPut.println("Welcome, " + clientName);
+                    for (Map.Entry<String, PrintWriter> entry : clientsMap.entrySet()) {
+                        if (!entry.getKey().equals(clientName)) {
+                            entry.getValue().println(clientName + " join");
+                        }
+                    }
+                    System.out.println("Client registered: " + clientName);
+                    break;
+                }
             }
             while (true) {
                 //считываем введенную в клиенте строку
@@ -195,7 +191,7 @@ public class Server {
     }
 
     static synchronized void logWriter(String logName, String message) {
-        File logFile = new File("./src/main/java/Server", "file.log");
+        File logFile = new File("./public", "fileServers.log");
         try (FileWriter writer = new FileWriter(logFile, StandardCharsets.UTF_8, true)) {
             writer.write(LocalDateTime.now() + " | " + logName + ": " + message + " " + "\n");
             writer.flush();
@@ -204,14 +200,16 @@ public class Server {
         }
     }
 
-    static int parsePort(String input) {
-        int port = 8090;
-        if (input == null || input.isEmpty()) return port;
+    static int settingsReader() {
+        File settingsFile = new File("./public", "settings.json");
+        int port = 0;
+        JSONParser parser = new JSONParser();
         try {
-            port = Integer.parseInt(input.trim());
-            if (port < 1 || port > 65535) return 8090;
-        } catch (NumberFormatException e) {
-            return 8090;
+            Object obj = parser.parse(new FileReader(settingsFile));
+            JSONObject jsonObject = (JSONObject) obj;
+            port = ((Number) jsonObject.get("port")).intValue();
+        } catch (IOException | ParseException ex) {
+            System.out.println(ex.getMessage());
         }
         return port;
     }
